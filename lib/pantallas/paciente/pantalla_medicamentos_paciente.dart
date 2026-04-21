@@ -3,7 +3,8 @@ import 'package:intl/intl.dart';
 import '../../database/database_helper.dart';
 
 class PantallaMedicamentosPaciente extends StatefulWidget {
-  const PantallaMedicamentosPaciente({super.key});
+  final int? pacienteId;
+  const PantallaMedicamentosPaciente({super.key, this.pacienteId});
 
   @override
   State<PantallaMedicamentosPaciente> createState() => _PantallaMedicamentosPacienteState();
@@ -13,6 +14,7 @@ class _PantallaMedicamentosPacienteState extends State<PantallaMedicamentosPacie
   bool _cargando = true;
   int? _pacienteId;
   String _tipoDiabetes = '';
+
 
   // Insulina y Monitoreo
   String _metodoInsulina = 'No especificado';
@@ -592,10 +594,23 @@ class _PantallaMedicamentosPacienteState extends State<PantallaMedicamentosPacie
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.end,
-                      children: const [
-                        Text('Mis Medicamentos', style: TextStyle(fontFamily: 'Montserrat', fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white)),
+                      children:  [
+                        Text(widget.pacienteId != null ? 'Medicamentos' : 'Mis Medicamentos', style: TextStyle(fontFamily: 'Montserrat', fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white)),
                         SizedBox(height: 5),
-                        Text('Gestiona tu esquema de insulina, toma de glucosa y medicamentos orales.', style: TextStyle(color: Color(0xFFE8E8E8), fontSize: 14)),
+
+                        Flexible(
+                          child: Text(
+                            widget.pacienteId != null
+                                ? 'Gestiona el esquema de insulina y medicamentos orales de tu paciente.'
+                                : 'Gestiona tu esquema de insulina, toma de glucosa y medicamentos orales.',
+                            style: TextStyle(color: Color(0xFFE8E8E8), fontSize: 14),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+
+
+
                       ],
                     ),
                   ),

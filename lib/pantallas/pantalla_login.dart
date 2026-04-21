@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'pantalla_registro.dart';
 import '../database/database_helper.dart';
-import '../database/mock_data.dart'; // Archivo pruebas
+import 'cuidadores/pantalla_inicio_cuidador.dart'; // Verifica que la ruta coincida con tu carpeta
 import 'enfermeros/pantalla_inicio_enfermero.dart';
 import 'paciente/pantalla_inicio_paciente.dart';
 
@@ -84,17 +84,23 @@ class _PantallaLoginState extends State<PantallaLogin> with SingleTickerProvider
 
     if (!mounted) return;
 
-    final rol = usuario['rol'] as String;
-    if (rol == 'Enfermero') {
+    final rol = usuario['rol'].toString().toLowerCase().trim();
+    final nombre = usuario['nombre'] as String;
+
+    if (rol == 'enfermero') {
       Navigator.pushReplacement(context,
           MaterialPageRoute(builder: (_) => const PantallaInicioEnfermero()));
-    } else if (rol == 'Paciente') {
+    } else if (rol == 'paciente') {
       Navigator.pushReplacement(context,
-          MaterialPageRoute(builder: (_) => PantallaInicioPaciente(nombrePaciente: usuario['nombre'])));
+          MaterialPageRoute(builder: (_) => PantallaInicioPaciente(nombrePaciente: nombre)));
+    } else if (rol == 'cuidador') {
+      //  CASO CUIDADOR AGREGADO
+      Navigator.pushReplacement(context,
+          MaterialPageRoute(builder: (_) => PantallaInicioCuidador(nombreCuidador: nombre)));
     } else {
       setState(() {
         _cargando = false;
-        _error = 'Rol no implementado.';
+        _error = 'Rol "$rol" no implementado.';
       });
     }
   }
@@ -230,39 +236,7 @@ class _PantallaLoginState extends State<PantallaLogin> with SingleTickerProvider
                           ),
                         ),
 //boton de pruebas, eliminar
-                        const SizedBox(height: 40),
-                        TextButton.icon(
-                          onPressed: () async {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Generando datos de prueba...')),
-                            );
 
-                            try {
-                              await MockDataGenerator.poblarBaseDeDatos();
-
-                              if (!context.mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('¡Datos generados! Usa a/a (Enfermero) o b/b (Paciente)'),
-                                  backgroundColor: Colors.green,
-                                ),
-                              );
-                            } catch (e) {
-                              if (!context.mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text('Error al generar: $e'),
-                                  backgroundColor: Colors.red,
-                                ),
-                              );
-                            }
-                          },
-                          icon: const Icon(Icons.developer_mode, color: Colors.white70),
-                          label: const Text(
-                            'Cargar Datos Mock (Pruebas)',
-                            style: TextStyle(color: Colors.white70),
-                          ),
-                        ),
 //Eliminar
                       ],
                     ),

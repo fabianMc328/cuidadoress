@@ -54,20 +54,27 @@ class DatabaseHelper {
     await db.execute('''
       CREATE TABLE pacientes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        usuario_id INTEGER NOT NULL UNIQUE,
+        
+        -- NUEVOS CAMPOS PARA CUIDADORES ---------------------------------------
+        cuidador_id INTEGER,           
+        nombre TEXT,                   
+        parentesco TEXT,               
+        ------------------------------------------------------------------------
+
+        -- CAMPOS ORIGINALES 
+        usuario_id INTEGER,            
         sexo TEXT,
         edad INTEGER,
         tiempo_dx TEXT,
         tipo_diabetes TEXT,
-        tipo_sanguineo TEXT, 
         alergias TEXT,
         peso REAL,
         altura REAL,
         imc REAL,
-        limite_hipo REAL DEFAULT 70,
-        limite_hiper REAL DEFAULT 180,
-        rango_min REAL DEFAULT 80,
-        rango_max REAL DEFAULT 130,
+        limite_hipo REAL,
+        limite_hiper REAL,
+        rango_min REAL,
+        rango_max REAL,
         metodo_insulina TEXT,
         insulina_basal_marca TEXT,
         insulina_basal_dosis TEXT,
@@ -85,15 +92,18 @@ class DatabaseHelper {
         emergencia_parentesco TEXT,
         emergencia_telefono TEXT,
         medico_nombre TEXT,
+        
+        clinica TEXT,
+        tipo_sanguineo TEXT,
         enfermedades_cronicas TEXT,
         hospitalizaciones TEXT,
         cirugias TEXT,
-        clinica TEXT,
         identificacion_completada INTEGER DEFAULT 0,
-        FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+
+        FOREIGN KEY (usuario_id) REFERENCES usuarios (id) ON DELETE CASCADE,
+        FOREIGN KEY (cuidador_id) REFERENCES usuarios (id) ON DELETE CASCADE
       )
     ''');
-
     await db.execute('''
       CREATE TABLE otros_medicamentos (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -543,5 +553,50 @@ class DatabaseHelper {
   Future<void> eliminarRecordatorio(int id) async {
     final baseDatos = await db;
     await baseDatos.delete('recordatorios_enfermero', where: 'id = ?', whereArgs: [id]);
+  }
+  // --- MÉTODOS PARA CUIDADORES (NUEVOS) --------------------------------------
+
+  // Trae todos los familiares registrados por un cuidador específico
+  Future<List<Map<String, dynamic>>> obtenerPacientesPorCuidador(int cuidadorId) async {
+    final baseDatos = await db;
+    return await baseDatos.query(
+      'pacientes',
+      where: 'cuidador_id = ?',
+      whereArgs: [cuidadorId],
+    );
+  }
+
+  // Trae un solo paciente por su ID (Para cuando picas la tarjeta de Pepe)
+  Future<Map<String, dynamic>?> obtenerPacientePorId(int id) async {
+    final baseDatos = await db;
+    final resultado = await baseDatos.query(
+      'pacientes',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    return resultado.isNotEmpty ? resultado.first : null;
+  }
+  // Nuevo método para actualizar por ID de paciente (para familiares)
+  Future<int> actualizarPacientePorId(int pacienteId, Map<String, dynamic> datos) async {
+    final baseDatos = await db;
+    return await baseDatos.update(
+      'pacientes',
+      datos,
+      where: 'id = ?',
+      whereArgs: [pacienteId],
+    );
+  }
+  // obtener glucosa
+  Future<Map<String, dynamic>?> obtenerUltimaGlucosa(int pacienteId) async {
+    final baseDatos = await db;
+    final resultado = await baseDatos.query(
+      'registros_glucosa',
+      where: 'paciente_id = ?',
+      whereArgs: [pacienteId],
+      orderBy: 'fecha DESC', // Ordena por la más reciente
+      limit: 1,              // Solo trae una
+    );
+    return resultado.isNotEmpty ? resultado.first : null;
   }
 }

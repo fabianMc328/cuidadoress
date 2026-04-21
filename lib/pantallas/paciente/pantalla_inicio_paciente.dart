@@ -17,10 +17,11 @@ import 'pantalla_identificacion_medica.dart';
 class PantallaInicioPaciente extends StatefulWidget {
   final String nombrePaciente;
   final int indiceInicial;
-
+  final int? pacienteId;
   const PantallaInicioPaciente({
     super.key,
     this.nombrePaciente = 'Paciente',
+    this.pacienteId,
     this.indiceInicial = 0,
   });
 
@@ -56,57 +57,71 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
 
   Future<void> _cargarDatosBD() async {
     final db = DatabaseHelper();
-    final usuarioId = await db.obtenerSesionActiva();
+    Map<String, dynamic>? paciente;
 
-    if (usuarioId != null) {
-      final usuario = await db.obtenerUsuarioPorId(usuarioId);
-      final paciente = await db.obtenerPacientePorUsuario(usuarioId);
-      if (paciente != null) {
-        _pacienteId = paciente['id'];
-
-        _datosPacienteComp = {
-          'nombre': usuario?['nombre'] ?? widget.nombrePaciente,
-          'edad': paciente['edad'],
-          'peso': paciente['peso'],
-          'altura': paciente['altura'],
-          'imc': paciente['imc'],
-          'tipoDiabetes': paciente['tipo_diabetes'],
-          'medico': paciente['medico_nombre'],
-          'limiteHipo': (paciente['limite_hipo'] as num?)?.toInt() ?? 70,
-          'hiperLimit': (paciente['limite_hiper'] as num?)?.toInt() ?? 180,
-          'rangoMin': (paciente['rango_min'] as num?)?.toInt() ?? 80,
-          'rangoMax': (paciente['rango_max'] as num?)?.toInt() ?? 130,
-        };
-
-        if (usuario?['foto_perfil'] != null && usuario!['foto_perfil'].toString().isNotEmpty) {
-          _imagenPerfil = File(usuario?['foto_perfil']);
-        } else {
-          _imagenPerfil = null;
-        }
-
-        limiteHipo = _datosPacienteComp['limiteHipo'];
-        limiteHiper = _datosPacienteComp['hiperLimit'];
-        rangoMin = _datosPacienteComp['rangoMin'];
-        rangoMax = _datosPacienteComp['rangoMax'];
-
-        final registrosBD = await db.obtenerRegistrosGlucosa(_pacienteId!);
-        _registrosGlucosa = registrosBD
-            .where((r) => (r['valor'] as num) > 0)
-            .map((r) => {
-          'valor': (r['valor'] as num).toInt(),
-          'momento': r['momento'],
-          'fecha': DateTime.parse(r['fecha']),
-          'notas': r['notas'] ?? '',
-        }).toList();
-
-        final reportesBD = await db.obtenerReportesDePaciente(_pacienteId!);
-        _reportesGenerados = reportesBD.map((r) => {
-          'id': r['id'],
-          'periodo': r['periodo'],
-          'fecha': DateTime.parse(r['fecha']),
-          'bytes': r['archivo_bytes'] as Uint8List,
-        }).toList();
+    // 1. DETERMINAR QUÉ PACIENTE CARGAR
+    if (widget.pacienteId != null) {
+      // CASO CUIDADOR: Cargamos al familiar seleccionado usando su ID real
+      _pacienteId = widget.pacienteId;
+      // Necesitaremos este método en tu DatabaseHelper si no lo tienes
+      paciente = await db.obtenerPacientePorId(_pacienteId!);
+    } else {
+      // CASO PACIENTE: Buscamos al dueño de la sesión actual
+      final usuarioId = await db.obtenerSesionActiva();
+      if (usuarioId != null) {
+        paciente = await db.obtenerPacientePorUsuario(usuarioId);
+        if (paciente != null) _pacienteId = paciente['id'];
       }
+    }
+
+    // 2. SI ENCONTRAMOS UN PACIENTE, CARGAMOS TODO LO DEMÁS
+    if (paciente != null) {
+      // Si es cuidador, el nombre viene del widget. Si es paciente, de la sesión.
+      // Buscamos los datos del usuario dueño de este perfil de paciente
+      final usuarioDueno = await db.obtenerUsuarioPorId(paciente['usuario_id'] ?? 0);
+
+      _datosPacienteComp = {
+        'nombre': usuarioDueno?['nombre'] ?? widget.nombrePaciente,
+        'edad': paciente['edad'],
+        'peso': paciente['peso'],
+        'altura': paciente['altura'],
+        'imc': paciente['imc'],
+        'tipoDiabetes': paciente['tipo_diabetes'],
+        'medico': paciente['medico_nombre'],
+        'limiteHipo': (paciente['limite_hipo'] as num?)?.toInt() ?? 70,
+        'hiperLimit': (paciente['limite_hiper'] as num?)?.toInt() ?? 180,
+        'rangoMin': (paciente['rango_min'] as num?)?.toInt() ?? 80,
+        'rangoMax': (paciente['rango_max'] as num?)?.toInt() ?? 130,
+      };
+
+      // Cargar imagen de perfil del dueño de los datos
+      if (usuarioDueno?['foto_perfil'] != null && usuarioDueno!['foto_perfil'].toString().isNotEmpty) {
+        _imagenPerfil = File(usuarioDueno['foto_perfil']);
+      }
+
+      limiteHipo = _datosPacienteComp['limiteHipo'];
+      limiteHiper = _datosPacienteComp['hiperLimit'];
+      rangoMin = _datosPacienteComp['rangoMin'];
+      rangoMax = _datosPacienteComp['rangoMax'];
+
+      // Cargar registros de glucosa y reportes usando el ID del paciente seleccionado
+      final registrosBD = await db.obtenerRegistrosGlucosa(_pacienteId!);
+      _registrosGlucosa = registrosBD
+          .where((r) => (r['valor'] as num) > 0)
+          .map((r) => {
+        'valor': (r['valor'] as num).toInt(),
+        'momento': r['momento'],
+        'fecha': DateTime.parse(r['fecha']),
+        'notas': r['notas'] ?? '',
+      }).toList();
+
+      final reportesBD = await db.obtenerReportesDePaciente(_pacienteId!);
+      _reportesGenerados = reportesBD.map((r) => {
+        'id': r['id'],
+        'periodo': r['periodo'],
+        'fecha': DateTime.parse(r['fecha']),
+        'bytes': r['archivo_bytes'] as Uint8List,
+      }).toList();
     }
 
     if (mounted) {
@@ -513,6 +528,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
           _construirDashboard(), // 0: Inicio
           SafeArea(
             child: PantallaRegistrosPaciente(
+              pacienteId: _pacienteId,
               registros: _registrosGlucosa,
               limiteHipo: limiteHipo,
               limiteHiper: limiteHiper,
@@ -538,12 +554,13 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
 
           _construirTabHistorial(),
 
-          const SafeArea(child: PantallaMedicamentosPaciente()),
+          SafeArea(child: PantallaMedicamentosPaciente(pacienteId: _pacienteId)),
           SafeArea(child: PantallaIdentificacionMedica(onActualizarDashboard: _cargarDatosBD)),
 
           SafeArea(
             child: TabPerfilPaciente(
               nombrePaciente: widget.nombrePaciente,
+              pacienteId: widget.pacienteId,
               onActualizarDashboard: _cargarDatosBD,
             ),
           ),
@@ -584,10 +601,19 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
+                    children:  [
                       Text('Historial Clínico', style: TextStyle(fontFamily: 'Montserrat', fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white)),
                       SizedBox(height: 5),
-                      Text('Análisis y exportación de Perfil Ambulatorio de Glucosa (AGP).', style: TextStyle(color: Color(0xFFE8E8E8), fontSize: 14)),
+                      Flexible( // El Flexible mata el overflow de abajo
+                        child: Text(
+                          widget.pacienteId != null
+                              ? 'Análisis y exportación de Perfil Ambulatorio de Glucosa (AGP) del paciente.'
+                              : 'Análisis y exportación de tu Perfil Ambulatorio de Glucosa (AGP).',
+                          style: TextStyle(color: Color(0xFFE8E8E8), fontSize: 14),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -836,9 +862,16 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                           mainAxisAlignment: MainAxisAlignment.end,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              '${_obtenerSaludo()},\n${widget.nombrePaciente}',
-                              style: const TextStyle(fontFamily: 'Montserrat', fontWeight: FontWeight.w600, fontSize: 26, color: Colors.white, height: 1.2),
+
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                widget.pacienteId != null
+                                    ? '${_obtenerSaludo()},\nPerfil de ${widget.nombrePaciente}'
+                                    : '${_obtenerSaludo()},\n${widget.nombrePaciente}',
+                                style: const TextStyle(fontFamily: 'Montserrat', fontWeight: FontWeight.w600, fontSize: 26, color: Colors.white, height: 1.2),
+                              ),
                             ),
                             const SizedBox(height: 8),
                             Text(_fechaFormateada, style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w500, fontSize: 14, color: Color(0xFFE8E8E8))),

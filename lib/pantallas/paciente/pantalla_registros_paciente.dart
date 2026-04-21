@@ -7,6 +7,7 @@ class PantallaRegistrosPaciente extends StatefulWidget {
   final int limiteHiper;
   final int rangoMin;
   final int rangoMax;
+  final int? pacienteId;
   final Function(Map<String, dynamic>) onAgregarRegistro;
 
   const PantallaRegistrosPaciente({
@@ -17,6 +18,7 @@ class PantallaRegistrosPaciente extends StatefulWidget {
     required this.rangoMin,
     required this.rangoMax,
     required this.onAgregarRegistro,
+    this.pacienteId,
   });
 
   @override
@@ -362,7 +364,7 @@ class _PantallaRegistrosPacienteState extends State<PantallaRegistrosPaciente> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.end,
-                      children: const [
+                      children:  [
                         Text(
                           'Registro de Glucosa',
                           style: TextStyle(
@@ -373,10 +375,23 @@ class _PantallaRegistrosPacienteState extends State<PantallaRegistrosPaciente> {
                           ),
                         ),
                         SizedBox(height: 5),
-                        Text(
-                          'Registra, visualiza y analiza el historial de tus niveles de glucosa en sangre.',
-                          style: TextStyle(color: Color(0xFFE8E8E8), fontSize: 14),
+
+                        Flexible( // 🟢 Fix Overflow
+                          child: Text(
+                            widget.pacienteId != null
+                                ? 'Registra, visualiza y analiza el historial de niveles de glucosa de tu paciente.'
+                                : 'Registra, visualiza y analiza el historial de tus niveles de glucosa.',
+                            style: TextStyle(color: Color(0xFFE8E8E8), fontSize: 14),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
+
+
+
+
+
+
                       ],
                     ),
                   ),

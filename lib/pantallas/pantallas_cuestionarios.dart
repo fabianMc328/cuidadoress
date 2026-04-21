@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../database/database_helper.dart';
 import 'enfermeros/pantalla_inicio_enfermero.dart';
 import 'paciente/pantalla_inicio_paciente.dart';
+import 'cuidadores/pantalla_inicio_cuidador.dart';
 
 //------------------------------------------------------------------------------------------------
 class PantallaCuestionarioEnfermero extends StatefulWidget {
@@ -1547,6 +1548,8 @@ class _PantallaCuestionarioCuidadorState extends State<PantallaCuestionarioCuida
   final int _totalPasos = 7;
   bool _aceptoTerminos = false;
 
+  final TextEditingController _nombrePacienteCtrl = TextEditingController();
+
   String? _tipoPaciente;
   final TextEditingController _parentescoCtrl = TextEditingController();
 
@@ -1625,6 +1628,7 @@ class _PantallaCuestionarioCuidadorState extends State<PantallaCuestionarioCuida
 
   @override
   void dispose() {
+    _nombrePacienteCtrl.dispose();//nueva
     _pageController.dispose();
     _parentescoCtrl.dispose();
     _edadPacienteCtrl.dispose();
@@ -1747,8 +1751,71 @@ class _PantallaCuestionarioCuidadorState extends State<PantallaCuestionarioCuida
       Navigator.pop(context);
     }
   }
+  //datos paciente-cuidador
+  Future<void> _guardarDatosPacienteYFinalizar({bool irAIdentificacion = false}) async {
+    final db = DatabaseHelper();
+    final usuarioId = await db.obtenerSesionActiva(); // ID del Cuidador logueado
 
-  void _mostrarDialogoFinalizacion({bool irAIdentificacion = false}) {
+    if (usuarioId != null) {
+      final pacienteData = {
+        'cuidador_id': usuarioId,
+        'nombre': _nombrePacienteCtrl.text,
+        'parentesco': _parentescoCtrl.text,
+        'sexo': _sexoPaciente ?? '',
+        'edad': int.tryParse(_edadPacienteCtrl.text) ?? 0,
+        'tiempo_dx': _tiempoDxPaciente ?? '',
+        'tipo_diabetes': _tipoDiabetesPaciente ?? '',
+        'alergias': _alergiasPacienteCtrl.text,
+        'peso': double.tryParse(_pesoPacienteCtrl.text) ?? 0.0,
+        'altura': double.tryParse(_alturaPacienteCtrl.text) ?? 0.0,
+        'imc': _imcPaciente,
+        'limite_hipo': double.tryParse(_hipoCtrl.text) ?? 70.0,
+        'limite_hiper': double.tryParse(_hiperCtrl.text) ?? 180.0,
+        'rango_min': double.tryParse(_rangoMinCtrl.text) ?? 80.0,
+        'rango_max': double.tryParse(_rangoMaxCtrl.text) ?? 130.0,
+        'metodo_insulina': _metodoInsulinaPaciente ?? '',
+        'insulina_basal_marca': _insulinaBasalMarcaCtrl.text,
+        'insulina_basal_dosis': _insulinaBasalDosisCtrl.text,
+        'insulina_rapida_marca': _insulinaRapidaMarcaCtrl.text,
+        'insulina_rapida_patron': _insulinaRapidaPatronCtrl.text,
+        'bomba_unidades': _bombaUnidadesCtrl.text,
+        'bomba_frecuencia': _bombaFrecuenciaCtrl.text,
+        'med_oral_nombre': _medOralNombreCtrl.text,
+        'med_oral_dosis': _medOralDosisCtrl.text,
+        'frecuencia_monitoreo': _frecuenciaMonitoreoPaciente ?? '',
+        'medico_nombre': _medicoNombreCtrl.text,
+      };
+
+      // 🟢 INSERTAMOS Y CAPTURAMOS EL ID ÚNICO
+      final pacienteId = await db.insertarPaciente(pacienteData);
+
+      // Guardamos medicamentos adicionales vinculados a este ID
+      for (var med in _otrosMedicamentos) {
+        await db.insertarOtroMedicamento({
+          'paciente_id': pacienteId,
+          'nombre': med['nombre'],
+          'gramaje': med['gramaje'],
+          'proposito': med['proposito'],
+          'frecuencia': med['frecuencia'],
+        });
+      }
+
+      if (!mounted) return;
+
+      // 🟢 PASAMOS EL ID AL DIÁLOGO POR SI ACASO
+      _mostrarDialogoFinalizacion(
+        irAIdentificacion: irAIdentificacion,
+        nuevoPacienteId: pacienteId,
+      );
+    }
+  }
+
+
+
+
+
+
+  void _mostrarDialogoFinalizacion({bool irAIdentificacion = false, int? nuevoPacienteId}) {
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -1774,13 +1841,26 @@ class _PantallaCuestionarioCuidadorState extends State<PantallaCuestionarioCuida
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: () {
+                    onPressed: () async {
+                      // 🟢 BUSCAMOS EL NOMBRE REAL DEL USUARIO (CUIDADOR)
+                      final db = DatabaseHelper();
+                      final id = await db.obtenerSesionActiva();
+                      String nombreReal = "Cuidador";
+
+                      if (id != null) {
+                        final datosUser = await db.obtenerUsuarioPorId(id);
+                        if (datosUser != null) {
+                          nombreReal = datosUser['nombre']; // Jala el nombre del registro
+                        }
+                      }
+
+                      if (!context.mounted) return;
+
                       Navigator.pushAndRemoveUntil(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => PantallaInicioPaciente(
-                            nombrePaciente: 'Paciente',
-                            indiceInicial: irAIdentificacion ? 5 : 0, // Salto automático
+                          builder: (context) => PantallaInicioCuidador(
+                            nombreCuidador: nombreReal, // 👈 Pasamos el nombre real
                           ),
                         ),
                             (Route<dynamic> route) => false,
@@ -1931,7 +2011,8 @@ class _PantallaCuestionarioCuidadorState extends State<PantallaCuestionarioCuida
   }
 
   Widget _construirFase1TipoPaciente() {
-    bool fase1Completa = _tipoPaciente != null && _parentescoCtrl.text.isNotEmpty;
+    //nueva
+    bool fase1Completa = _nombrePacienteCtrl.text.isNotEmpty && _tipoPaciente != null && _parentescoCtrl.text.isNotEmpty;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(35.0),
@@ -1942,9 +2023,18 @@ class _PantallaCuestionarioCuidadorState extends State<PantallaCuestionarioCuida
           const SizedBox(height: 5),
           const Text('Paso 1 de 6', style: TextStyle(fontSize: 16, color: Color(0xFF00D1FF), fontWeight: FontWeight.bold)),
           const SizedBox(height: 30),
-
+//nuevo para el cuidador
           const Text('¿A quién estás cuidando?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
           const SizedBox(height: 15),
+          const Text('¿Cómo se llama el paciente?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
+          const SizedBox(height: 10),
+          _crearCampoTexto(
+            titulo: 'Nombre completo',
+            hint: 'Ej. Juan Pablo',
+            controlador: _nombrePacienteCtrl,
+            esNumero: false,
+          ),
+          const SizedBox(height: 25),
 
           _crearOpcionPaciente(
             titulo: 'Adulto Mayor',
@@ -2663,7 +2753,7 @@ class _PantallaCuestionarioCuidadorState extends State<PantallaCuestionarioCuida
             child: ElevatedButton(
               onPressed: () {
                 // PUNTO 4: Generar ID Medica
-                _mostrarDialogoFinalizacion(irAIdentificacion: true);
+                _guardarDatosPacienteYFinalizar(irAIdentificacion: true);//NUEVO
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF00D1FF),
@@ -2678,7 +2768,7 @@ class _PantallaCuestionarioCuidadorState extends State<PantallaCuestionarioCuida
             width: double.infinity, height: 50,
             child: OutlinedButton(
               onPressed: () {
-                _mostrarDialogoFinalizacion(irAIdentificacion: false);
+                _guardarDatosPacienteYFinalizar(irAIdentificacion: false);//NUEVO
               },
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: Colors.white, width: 2),
