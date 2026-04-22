@@ -15,7 +15,6 @@ class _PantallaMedicamentosPacienteState extends State<PantallaMedicamentosPacie
   int? _pacienteId;
   String _tipoDiabetes = '';
 
-
   // Insulina y Monitoreo
   String _metodoInsulina = 'No especificado';
   String _tipoInsulinaInyeccion = '';
@@ -48,68 +47,76 @@ class _PantallaMedicamentosPacienteState extends State<PantallaMedicamentosPacie
 
   Future<void> _cargarDatos() async {
     final db = DatabaseHelper();
-    final usuarioId = await db.obtenerSesionActiva();
+    Map<String, dynamic>? paciente;
 
-    if (usuarioId != null) {
-      final paciente = await db.obtenerPacientePorUsuario(usuarioId);
-      if (paciente != null) {
-        _pacienteId = paciente['id'];
-        _tipoDiabetes = paciente['tipo_diabetes'] ?? 'No especificado';
-
-        _metodoInsulina = paciente['metodo_insulina'] ?? 'No especificado';
-        _insulinaBasalMarca = paciente['insulina_basal_marca'] ?? '';
-        _insulinaBasalDosis = paciente['insulina_basal_dosis'] ?? '';
-        _insulinaBasalHorario = paciente['insulina_basal_horario'] ?? '';
-        _insulinaRapidaMarca = paciente['insulina_rapida_marca'] ?? '';
-        _insulinaRapidaPatron = paciente['insulina_rapida_patron'] ?? '';
-        _insulinaRapidaHorario = paciente['insulina_rapida_horario'] ?? '';
-        _bombaUnidades = paciente['bomba_unidades'] ?? '';
-        _bombaFrecuencia = paciente['bomba_frecuencia'] ?? '';
-        _frecuenciaMonitoreo = paciente['frecuencia_monitoreo'] ?? 'No especificado';
-
-        if (_insulinaBasalMarca.isNotEmpty && _insulinaRapidaMarca.isNotEmpty) {
-          _tipoInsulinaInyeccion = 'Ambas';
-        } else if (_insulinaBasalMarca.isNotEmpty) {
-          _tipoInsulinaInyeccion = 'Basal';
-        } else if (_insulinaRapidaMarca.isNotEmpty) {
-          _tipoInsulinaInyeccion = 'Bolo';
-        }
-
-        final medsDB = await db.obtenerMedicamentosDePaciente(_pacienteId!);
-        _medicamentos = List<Map<String, dynamic>>.from(medsDB);
-
-        if (paciente['med_oral_nombre'] != null && paciente['med_oral_nombre'].toString().isNotEmpty) {
-          bool existePrincipal = _medicamentos.any((m) => m['nombre'] == paciente['med_oral_nombre']);
-          if (!existePrincipal) {
-            _medicamentos.insert(0, {
-              'id': -1,
-              'nombre': paciente['med_oral_nombre'],
-              'gramaje': paciente['med_oral_dosis'] ?? '',
-              'proposito': 'Medicamento Principal',
-              'frecuencia': 'Habitual'
-            });
-          }
-        }
-
-        final registrosDB = await db.obtenerRegistrosGlucosa(_pacienteId!);
-        _historialInsulina = registrosDB.where((r) {
-          final nota = (r['notas'] ?? '').toString();
-          return nota.contains('Dosis ADA Calculada:') || nota.contains('Dosis Manual:');
-        }).map((r) {
-          final nota = r['notas'].toString();
-          final regex = RegExp(r'Dosis (?:ADA Calculada|Manual):\s*([0-9.]+)\s*UI');
-          final match = regex.firstMatch(nota);
-          String dosis = '0';
-          if(match != null && match.groupCount >= 1) {
-            dosis = match.group(1)!;
-          }
-          return {
-            'dosis': dosis,
-            'fecha': DateTime.parse(r['fecha']),
-            'momento': r['momento']
-          };
-        }).toList();
+    // 🟢 1. Carga Inteligente de ID (Soporta Cuidador y Paciente)
+    if (widget.pacienteId != null) {
+      _pacienteId = widget.pacienteId;
+      paciente = await db.obtenerPacientePorId(_pacienteId!);
+    } else {
+      final usuarioId = await db.obtenerSesionActiva();
+      if (usuarioId != null) {
+        paciente = await db.obtenerPacientePorUsuario(usuarioId);
+        if (paciente != null) _pacienteId = paciente['id'];
       }
+    }
+
+    if (paciente != null) {
+      _tipoDiabetes = paciente['tipo_diabetes'] ?? 'No especificado';
+      _metodoInsulina = paciente['metodo_insulina'] ?? 'No especificado';
+      _insulinaBasalMarca = paciente['insulina_basal_marca'] ?? '';
+      _insulinaBasalDosis = paciente['insulina_basal_dosis'] ?? '';
+      _insulinaBasalHorario = paciente['insulina_basal_horario'] ?? '';
+      _insulinaRapidaMarca = paciente['insulina_rapida_marca'] ?? '';
+      _insulinaRapidaPatron = paciente['insulina_rapida_patron'] ?? '';
+      _insulinaRapidaHorario = paciente['insulina_rapida_horario'] ?? '';
+      _bombaUnidades = paciente['bomba_unidades'] ?? '';
+      _bombaFrecuencia = paciente['bomba_frecuencia'] ?? '';
+      _frecuenciaMonitoreo = paciente['frecuencia_monitoreo'] ?? 'No especificado';
+
+      if (_insulinaBasalMarca.isNotEmpty && _insulinaRapidaMarca.isNotEmpty) {
+        _tipoInsulinaInyeccion = 'Ambas';
+      } else if (_insulinaBasalMarca.isNotEmpty) {
+        _tipoInsulinaInyeccion = 'Basal';
+      } else if (_insulinaRapidaMarca.isNotEmpty) {
+        _tipoInsulinaInyeccion = 'Bolo';
+      }
+
+      final medsDB = await db.obtenerMedicamentosDePaciente(_pacienteId!);
+      _medicamentos = List<Map<String, dynamic>>.from(medsDB);
+
+      // 🟢 2. Solución Null Safety
+      if (paciente['med_oral_nombre'] != null && paciente['med_oral_nombre'].toString().isNotEmpty) {
+        bool existePrincipal = _medicamentos.any((m) => m['nombre'] == paciente!['med_oral_nombre']);
+        if (!existePrincipal) {
+          _medicamentos.insert(0, {
+            'id': -1,
+            'nombre': paciente['med_oral_nombre'],
+            'gramaje': paciente['med_oral_dosis'] ?? '',
+            'proposito': 'Medicamento Principal',
+            'frecuencia': 'Habitual'
+          });
+        }
+      }
+
+      final registrosDB = await db.obtenerRegistrosGlucosa(_pacienteId!);
+      _historialInsulina = registrosDB.where((r) {
+        final nota = (r['notas'] ?? '').toString();
+        return nota.contains('Dosis ADA Calculada:') || nota.contains('Dosis Manual:');
+      }).map((r) {
+        final nota = r['notas'].toString();
+        final regex = RegExp(r'Dosis (?:ADA Calculada|Manual):\s*([0-9.]+)\s*UI');
+        final match = regex.firstMatch(nota);
+        String dosis = '0';
+        if(match != null && match.groupCount >= 1) {
+          dosis = match.group(1)!;
+        }
+        return {
+          'dosis': dosis,
+          'fecha': DateTime.parse(r['fecha']),
+          'momento': r['momento']
+        };
+      }).toList();
     }
 
     if (mounted) setState(() => _cargando = false);
@@ -202,10 +209,12 @@ class _PantallaMedicamentosPacienteState extends State<PantallaMedicamentosPacie
                 TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar', style: TextStyle(color: Colors.grey))),
                 ElevatedButton(
                   onPressed: () async {
+                    if (_pacienteId == null) return;
                     final db = DatabaseHelper();
-                    final usuarioId = await db.obtenerSesionActiva();
-                    if (usuarioId != null) {
-                      await db.actualizarPaciente(usuarioId, {
+
+                    // 🟢 3. Guardado Inteligente (Soporta Cuidador y Paciente)
+                    if (widget.pacienteId != null) {
+                      await db.actualizarPacientePorId(_pacienteId!, {
                         'metodo_insulina': tempMetodo,
                         'insulina_basal_marca': (tempMetodo == 'Inyecciones' && (tempTipoIny == 'Basal' || tempTipoIny == 'Ambas')) ? marcaBasalCtrl.text : '',
                         'insulina_basal_dosis': (tempMetodo == 'Inyecciones' && (tempTipoIny == 'Basal' || tempTipoIny == 'Ambas')) ? dosisBasalCtrl.text : '',
@@ -216,8 +225,24 @@ class _PantallaMedicamentosPacienteState extends State<PantallaMedicamentosPacie
                         'bomba_unidades': tempMetodo == 'Bomba' ? bombaUnidCtrl.text : '',
                         'bomba_frecuencia': tempMetodo == 'Bomba' ? bombaFrecCtrl.text : '',
                       });
-                      await _cargarDatos();
+                    } else {
+                      final usuarioId = await db.obtenerSesionActiva();
+                      if (usuarioId != null) {
+                        await db.actualizarPaciente(usuarioId, {
+                          'metodo_insulina': tempMetodo,
+                          'insulina_basal_marca': (tempMetodo == 'Inyecciones' && (tempTipoIny == 'Basal' || tempTipoIny == 'Ambas')) ? marcaBasalCtrl.text : '',
+                          'insulina_basal_dosis': (tempMetodo == 'Inyecciones' && (tempTipoIny == 'Basal' || tempTipoIny == 'Ambas')) ? dosisBasalCtrl.text : '',
+                          'insulina_basal_horario': (tempMetodo == 'Inyecciones' && (tempTipoIny == 'Basal' || tempTipoIny == 'Ambas')) ? horarioBasalCtrl.text : '',
+                          'insulina_rapida_marca': (tempMetodo == 'Inyecciones' && (tempTipoIny == 'Bolo' || tempTipoIny == 'Ambas')) ? marcaRapidaCtrl.text : '',
+                          'insulina_rapida_patron': (tempMetodo == 'Inyecciones' && (tempTipoIny == 'Bolo' || tempTipoIny == 'Ambas')) ? patronRapidaCtrl.text : '',
+                          'insulina_rapida_horario': (tempMetodo == 'Inyecciones' && (tempTipoIny == 'Bolo' || tempTipoIny == 'Ambas')) ? horarioRapidaCtrl.text : '',
+                          'bomba_unidades': tempMetodo == 'Bomba' ? bombaUnidCtrl.text : '',
+                          'bomba_frecuencia': tempMetodo == 'Bomba' ? bombaFrecCtrl.text : '',
+                        });
+                      }
                     }
+
+                    await _cargarDatos();
                     if (mounted) Navigator.pop(context);
                   },
                   style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF008CCF)),
@@ -340,12 +365,20 @@ class _PantallaMedicamentosPacienteState extends State<PantallaMedicamentosPacie
                   TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar', style: TextStyle(color: Colors.grey))),
                   ElevatedButton(
                     onPressed: () async {
+                      if (_pacienteId == null) return;
                       final db = DatabaseHelper();
-                      final usuarioId = await db.obtenerSesionActiva();
-                      if (usuarioId != null) {
-                        await db.actualizarPaciente(usuarioId, {'frecuencia_monitoreo': tempFrecuencia});
-                        await _cargarDatos();
+
+                      // 🟢 Igual aquí: Actualiza correcto según el modo
+                      if (widget.pacienteId != null) {
+                        await db.actualizarPacientePorId(_pacienteId!, {'frecuencia_monitoreo': tempFrecuencia});
+                      } else {
+                        final usuarioId = await db.obtenerSesionActiva();
+                        if (usuarioId != null) {
+                          await db.actualizarPaciente(usuarioId, {'frecuencia_monitoreo': tempFrecuencia});
+                        }
                       }
+
+                      await _cargarDatos();
                       if (mounted) Navigator.pop(context);
                     },
                     style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF008CCF)),
@@ -394,6 +427,7 @@ class _PantallaMedicamentosPacienteState extends State<PantallaMedicamentosPacie
                 final db = DatabaseHelper();
 
                 if (medicamentoExistente == null) {
+                  // Ya tiene el ID correcto del paso 1
                   await db.insertarOtroMedicamento({
                     'paciente_id': _pacienteId,
                     'nombre': nombreCtrl.text,
@@ -595,22 +629,19 @@ class _PantallaMedicamentosPacienteState extends State<PantallaMedicamentosPacie
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.end,
                       children:  [
-                        Text(widget.pacienteId != null ? 'Medicamentos' : 'Medicamentos', style: TextStyle(fontFamily: 'Montserrat', fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white)),
-                        SizedBox(height: 5),
+                        Text(widget.pacienteId != null ? 'Medicamentos' : 'Mis Medicamentos', style: const TextStyle(fontFamily: 'Montserrat', fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white)),
+                        const SizedBox(height: 5),
 
                         Flexible(
                           child: Text(
                             widget.pacienteId != null
                                 ? 'Gestiona el esquema de insulina y medicamentos orales de tu paciente.'
-                                : 'Gestiona tu esquema de insulina y medicamentos orales.',
+                                : 'Gestiona tu esquema de insulina, toma de glucosa y medicamentos orales.',
                             style: const TextStyle(color: Color(0xFFE8E8E8), fontSize: 14),
                             softWrap: true,
                             maxLines: null,
                           ),
                         ),
-
-
-
                       ],
                     ),
                   ),

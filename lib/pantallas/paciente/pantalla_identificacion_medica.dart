@@ -8,9 +8,10 @@ import 'package:printing/printing.dart';
 import '../../database/database_helper.dart';
 
 class PantallaIdentificacionMedica extends StatefulWidget {
+  final int? pacienteId;
   final VoidCallback onActualizarDashboard;
 
-  const PantallaIdentificacionMedica({super.key, required this.onActualizarDashboard});
+  const PantallaIdentificacionMedica({super.key,this.pacienteId, required this.onActualizarDashboard});
 
   @override
   State<PantallaIdentificacionMedica> createState() => _PantallaIdentificacionMedicaState();
@@ -55,90 +56,100 @@ class _PantallaIdentificacionMedicaState extends State<PantallaIdentificacionMed
 
   Future<void> _cargarDatos() async {
     final db = DatabaseHelper();
-    final usuarioId = await db.obtenerSesionActiva();
+    Map<String, dynamic>? paciente;
+    Map<String, dynamic>? usuario;
 
-    if (usuarioId != null) {
-      _usuarioId = usuarioId;
-      final usuario = await db.obtenerUsuarioPorId(usuarioId);
-      final paciente = await db.obtenerPacientePorUsuario(usuarioId);
+    // 🟢 Lógica para identificar al paciente correcto
+    if (widget.pacienteId != null) {
+      _pacienteId = widget.pacienteId;
+      paciente = await db.obtenerPacientePorId(_pacienteId!);
+      // Si el paciente tiene un usuario_id, cargamos sus datos de usuario
+      if (paciente != null && paciente['usuario_id'] != null) {
+        usuario = await db.obtenerUsuarioPorId(paciente['usuario_id']);
+      }
+    } else {
+      final usuarioIdSesion = await db.obtenerSesionActiva();
+      if (usuarioIdSesion != null) {
+        _usuarioId = usuarioIdSesion;
+        usuario = await db.obtenerUsuarioPorId(usuarioIdSesion);
+        paciente = await db.obtenerPacientePorUsuario(usuarioIdSesion);
+        if (paciente != null) _pacienteId = paciente['id'];
+      }
+    }
 
-      if (paciente != null && usuario != null) {
-        _pacienteId = paciente['id'];
-        _identificacionCompletada = (paciente['identificacion_completada'] ?? 0) == 1;
+    // Procesamos la información si el paciente existe (aunque no tenga cuenta de usuario propia)
+    if (paciente != null) {
+      _identificacionCompletada = (paciente['identificacion_completada'] ?? 0) == 1;
 
-        _datosCompletos = {
-          'nombre_completo': '${usuario['nombre']} ${usuario['apellidos']}',
-          'edad': paciente['edad']?.toString() ?? '--',
-          'sexo': paciente['sexo'] ?? '--',
-          'tipo_diabetes': paciente['tipo_diabetes'] ?? 'No especificado',
-          'tipo_sanguineo': paciente['tipo_sanguineo'] ?? 'No sabe',
-          'alergias': paciente['alergias'] ?? 'Ninguna',
-          'enfermedades_cronicas': paciente['enfermedades_cronicas'] ?? 'Ninguna',
-          'hospitalizaciones': paciente['hospitalizaciones'] ?? 'Ninguna',
-          'cirugias': paciente['cirugias'] ?? 'Ninguna',
-          'clinica': paciente['clinica'] ?? 'No especificada',
-          'medico_nombre': paciente['medico_nombre'] ?? 'No asignado',
-          'emergencia_nombre': paciente['emergencia_nombre'] ?? 'No asignado',
-          'emergencia_telefono': paciente['emergencia_telefono'] ?? '--',
-          'metodo_insulina': paciente['metodo_insulina'] ?? 'No usa',
-          'insulina_basal_marca': paciente['insulina_basal_marca'] ?? '',
-          'insulina_basal_dosis': paciente['insulina_basal_dosis'] ?? '',
-          'insulina_rapida_marca': paciente['insulina_rapida_marca'] ?? '',
-        };
+      _datosCompletos = {
+        'nombre_completo': usuario != null
+            ? '${usuario['nombre']} ${usuario['apellidos']}'
+            : (paciente['nombre'] ?? 'Paciente Monitoreado'),
+        'edad': paciente['edad']?.toString() ?? '--',
+        'sexo': paciente['sexo'] ?? '--',
+        'tipo_diabetes': paciente['tipo_diabetes'] ?? 'No especificado',
+        'tipo_sanguineo': paciente['tipo_sanguineo'] ?? 'No sabe',
+        'alergias': paciente['alergias'] ?? 'Ninguna',
+        'enfermedades_cronicas': paciente['enfermedades_cronicas'] ?? 'Ninguna',
+        'hospitalizaciones': paciente['hospitalizaciones'] ?? 'Ninguna',
+        'cirugias': paciente['cirugias'] ?? 'Ninguna',
+        'clinica': paciente['clinica'] ?? 'No especificada',
+        'medico_nombre': paciente['medico_nombre'] ?? 'No asignado',
+        'emergencia_nombre': paciente['emergencia_nombre'] ?? 'No asignado',
+        'emergencia_telefono': paciente['emergencia_telefono'] ?? '--',
+        'metodo_insulina': paciente['metodo_insulina'] ?? 'No usa',
+        'insulina_basal_marca': paciente['insulina_basal_marca'] ?? '',
+        'insulina_basal_dosis': paciente['insulina_basal_dosis'] ?? '',
+        'insulina_rapida_marca': paciente['insulina_rapida_marca'] ?? '',
+      };
 
-        _alergiasCtrl.text = _datosCompletos['alergias'] == 'Ninguna' ? '' : _datosCompletos['alergias'];
-        _enfCronicasCtrl.text = _datosCompletos['enfermedades_cronicas'] == 'Ninguna' ? '' : _datosCompletos['enfermedades_cronicas'];
-        _hospCtrl.text = _datosCompletos['hospitalizaciones'] == 'Ninguna' ? '' : _datosCompletos['hospitalizaciones'];
-        _cirugiasCtrl.text = _datosCompletos['cirugias'] == 'Ninguna' ? '' : _datosCompletos['cirugias'];
-        _emergenciaNombreCtrl.text = _datosCompletos['emergencia_nombre'] == 'No asignado' ? '' : _datosCompletos['emergencia_nombre'];
-        _emergenciaTelCtrl.text = _datosCompletos['emergencia_telefono'] == '--' ? '' : _datosCompletos['emergencia_telefono'];
-        _medicoCtrl.text = _datosCompletos['medico_nombre'] == 'No asignado' ? '' : _datosCompletos['medico_nombre'];
-        _clinicaCtrl.text = _datosCompletos['clinica'] == 'No especificada' ? '' : _datosCompletos['clinica'];
+      // Rellenar controladores originales
+      _alergiasCtrl.text = _datosCompletos['alergias'] == 'Ninguna' ? '' : _datosCompletos['alergias'];
+      _enfCronicasCtrl.text = _datosCompletos['enfermedades_cronicas'] == 'Ninguna' ? '' : _datosCompletos['enfermedades_cronicas'];
+      _hospCtrl.text = _datosCompletos['hospitalizaciones'] == 'Ninguna' ? '' : _datosCompletos['hospitalizaciones'];
+      _cirugiasCtrl.text = _datosCompletos['cirugias'] == 'Ninguna' ? '' : _datosCompletos['cirugias'];
+      _emergenciaNombreCtrl.text = _datosCompletos['emergencia_nombre'] == 'No asignado' ? '' : _datosCompletos['emergencia_nombre'];
+      _emergenciaTelCtrl.text = _datosCompletos['emergencia_telefono'] == '--' ? '' : _datosCompletos['emergencia_telefono'];
+      _medicoCtrl.text = _datosCompletos['medico_nombre'] == 'No asignado' ? '' : _datosCompletos['medico_nombre'];
+      _clinicaCtrl.text = _datosCompletos['clinica'] == 'No especificada' ? '' : _datosCompletos['clinica'];
 
-        if (_tiposSanguineos.contains(_datosCompletos['tipo_sanguineo'])) {
-          _tipoSanguineoSeleccionado = _datosCompletos['tipo_sanguineo'];
+      if (_tiposSanguineos.contains(_datosCompletos['tipo_sanguineo'])) {
+        _tipoSanguineoSeleccionado = _datosCompletos['tipo_sanguineo'];
+      }
+
+      final medsBD = await db.obtenerMedicamentosDePaciente(_pacienteId!);
+      _medicamentos = List<Map<String, dynamic>>.from(medsBD);
+      if (paciente['med_oral_nombre'] != null && paciente['med_oral_nombre'].toString().isNotEmpty) {
+        _medicamentos.insert(0, {'nombre': paciente['med_oral_nombre'], 'gramaje': paciente['med_oral_dosis'] ?? ''});
+      }
+
+      final registrosBD = await db.obtenerRegistrosGlucosa(_pacienteId!);
+      final lecturas = registrosBD.where((r) => (r['valor'] as num) > 0).toList();
+
+      if (lecturas.isNotEmpty) {
+        int suma = 0, countNormal = 0, countHipo = 0, countHiper = 0;
+        int min = 999, max = 0;
+
+        // Uso de paciente! para asegurar Null Safety
+        int limHipo = (paciente!['limite_hipo'] as num?)?.toInt() ?? 70;
+        int limHiper = (paciente!['limite_hiper'] as num?)?.toInt() ?? 180;
+        int rMin = (paciente!['rango_min'] as num?)?.toInt() ?? 80;
+        int rMax = (paciente!['rango_max'] as num?)?.toInt() ?? 130;
+
+        for (var r in lecturas) {
+          int v = (r['valor'] as num).toInt();
+          suma += v;
+          if (v < min) min = v;
+          if (v > max) max = v;
+          if (v < limHipo) countHipo++;
+          else if (v > limHiper) countHiper++;
+          else if (v >= rMin && v <= rMax) countNormal++;
         }
-
-        final medsBD = await db.obtenerMedicamentosDePaciente(_pacienteId!);
-        _medicamentos = List<Map<String, dynamic>>.from(medsBD);
-        if (paciente['med_oral_nombre'] != null && paciente['med_oral_nombre'].toString().isNotEmpty) {
-          _medicamentos.insert(0, {'nombre': paciente['med_oral_nombre'], 'gramaje': paciente['med_oral_dosis'] ?? ''});
-        }
-
-        final registrosBD = await db.obtenerRegistrosGlucosa(_pacienteId!);
-        final lecturas = registrosBD.where((r) => (r['valor'] as num) > 0).toList();
-
-        if (lecturas.isNotEmpty) {
-          int suma = 0;
-          int countNormal = 0;
-          int countHipo = 0;
-          int countHiper = 0;
-          int min = 999;
-          int max = 0;
-
-          int limHipo = (paciente['limite_hipo'] as num?)?.toInt() ?? 70;
-          int limHiper = (paciente['limite_hiper'] as num?)?.toInt() ?? 180;
-          int rMin = (paciente['rango_min'] as num?)?.toInt() ?? 80;
-          int rMax = (paciente['rango_max'] as num?)?.toInt() ?? 130;
-
-          for (var r in lecturas) {
-            int v = (r['valor'] as num).toInt();
-            suma += v;
-            if (v < min) min = v;
-            if (v > max) max = v;
-
-            if (v < limHipo) countHipo++;
-            else if (v > limHiper) countHiper++;
-            else if (v >= rMin && v <= rMax) countNormal++;
-          }
-
-          _promedio = (suma / lecturas.length).round();
-          _minG = min;
-          _maxG = max;
-          _tir = ((countNormal / lecturas.length) * 100).round();
-          _pctHipo = ((countHipo / lecturas.length) * 100).round();
-          _pctHiper = ((countHiper / lecturas.length) * 100).round();
-        }
+        _promedio = (suma / lecturas.length).round();
+        _minG = min; _maxG = max;
+        _tir = ((countNormal / lecturas.length) * 100).round();
+        _pctHipo = ((countHipo / lecturas.length) * 100).round();
+        _pctHiper = ((countHiper / lecturas.length) * 100).round();
       }
     }
 
@@ -146,10 +157,11 @@ class _PantallaIdentificacionMedicaState extends State<PantallaIdentificacionMed
   }
 
   Future<void> _guardarFormulario() async {
-    if (_usuarioId == null) return;
-
+    if (_pacienteId == null) return;
     final db = DatabaseHelper();
-    await db.actualizarPaciente(_usuarioId!, {
+
+    // 🟢 Guardamos usando el ID del paciente, sin importar de quién sea la sesión
+    await db.actualizarPacientePorId(_pacienteId!, {
       'enfermedades_cronicas': _enfCronicasCtrl.text.isEmpty ? 'Ninguna' : _enfCronicasCtrl.text,
       'alergias': _alergiasCtrl.text.isEmpty ? 'Ninguna' : _alergiasCtrl.text,
       'tipo_sanguineo': _tipoSanguineoSeleccionado,
@@ -161,6 +173,13 @@ class _PantallaIdentificacionMedicaState extends State<PantallaIdentificacionMed
       'clinica': _clinicaCtrl.text.isEmpty ? 'No especificada' : _clinicaCtrl.text,
       'identificacion_completada': 1,
     });
+
+    // Cambiamos el estado para que la interfaz original muestre la tarjeta azul
+    if (mounted) {
+      setState(() {
+        _identificacionCompletada = true;
+      });
+    }
 
     widget.onActualizarDashboard();
     await _cargarDatos();

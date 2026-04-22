@@ -589,7 +589,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
 
           SafeArea(child: PantallaMedicamentosPaciente(
               pacienteId: widget.pacienteId)),
-          SafeArea(child: PantallaIdentificacionMedica(onActualizarDashboard: _cargarDatosBD)),
+          SafeArea(child: PantallaIdentificacionMedica(pacienteId: widget.pacienteId,onActualizarDashboard: _cargarDatosBD)),
 
           SafeArea(
             child: TabPerfilPaciente(
