@@ -5,9 +5,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../database/database_helper.dart';
 
 class PantallaCalculadoraDosis extends StatefulWidget {
+  final int? pacienteId;
   final VoidCallback? onRegistroGuardado;
 
   const PantallaCalculadoraDosis({
+    this.pacienteId,
     super.key,
     this.onRegistroGuardado,
   });
@@ -100,22 +102,30 @@ class _PantallaCalculadoraDosisState extends State<PantallaCalculadoraDosis> wit
 
   Future<void> _cargarDatosPaciente() async {
     final db = DatabaseHelper();
-    final usuarioId = await db.obtenerSesionActiva();
-    if (usuarioId != null) {
-      final paciente = await db.obtenerPacientePorUsuario(usuarioId);
-      if (paciente != null) {
-        if (mounted) {
-          setState(() {
-            _pacienteId = paciente['id'];
-            _fsiBD = (paciente['fsi'] as num?)?.toDouble() ?? 50.0;
-            _ricBD = (paciente['ric'] as num?)?.toDouble() ?? 15.0;
-            _objetivoBD = (paciente['glucosa_meta'] as num?)?.toDouble() ?? 100.0;
 
-            _relacionICCtrl.text = _ricBD.toStringAsFixed(0);
-            _fsiCtrl.text = _fsiBD.toStringAsFixed(0);
-            _objetivoCtrl.text = _objetivoBD.toStringAsFixed(0);
-          });
-        }
+    int? idParaBuscar = widget.pacienteId;
+
+    if (idParaBuscar == null) {
+      final usuarioId = await db.obtenerSesionActiva();
+      if (usuarioId != null) {
+        final paciente = await db.obtenerPacientePorUsuario(usuarioId);
+        if (paciente != null) idParaBuscar = paciente['id'];
+      }
+    }
+
+    if (idParaBuscar != null) {
+      final paciente = await db.obtenerPacientePorId(idParaBuscar); // Busca al paciente correcto
+      if (paciente != null && mounted) {
+        setState(() {
+          _pacienteId = paciente['id'];
+          _fsiBD = (paciente['fsi'] as num?)?.toDouble() ?? 50.0;
+          _ricBD = (paciente['ric'] as num?)?.toDouble() ?? 15.0;
+          _objetivoBD = (paciente['glucosa_meta'] as num?)?.toDouble() ?? 100.0;
+
+          _relacionICCtrl.text = _ricBD.toStringAsFixed(0);
+          _fsiCtrl.text = _fsiBD.toStringAsFixed(0);
+          _objetivoCtrl.text = _objetivoBD.toStringAsFixed(0);
+        });
       }
     }
   }

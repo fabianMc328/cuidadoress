@@ -64,8 +64,12 @@ class _PantallaRegistrosPacienteState extends State<PantallaRegistrosPaciente> {
     Color color = estado == 'Hipoglucemia' ? const Color(0xFFD32F2F) : const Color(0xFFE65100);
     String titulo = estado == 'Hipoglucemia' ? '⚠️ Medida Correctiva (ADA): Hipoglucemia' : '⚠️ Medida Correctiva (ADA): Hiperglucemia';
     String texto = estado == 'Hipoglucemia'
-        ? 'Aplica la regla 15-15:\n\n1. Consume 15g de carbohidratos de acción rápida (ej. ½ vaso de jugo, 1 cda. de miel o azúcar, 3-4 pastillas de glucosa).\n2. Espera 15 min y vuelve a medir tu glucosa.\n3. Si sigue menor a 70 mg/dL, repite.\n4. Al normalizarse, come un snack o tu comida.'
-        : 'Sigue estas recomendaciones:\n\n1. Bebe abundante agua para ayudar a eliminar el exceso de azúcar a través de la orina.\n2. Aplica tu dosis de corrección de insulina según lo indicado por tu médico.\n3. Si tu glucosa es mayor a 240 mg/dL, verifica si hay cetonas en tu orina. NO hagas ejercicio si están presentes.';
+        ? (widget.pacienteId != null
+        ? 'Aplica la regla 15-15:\n\n1. Que el paciente consuma 15g de carbohidratos de acción rápida (ej. ½ vaso de jugo o 1 cda. de miel).\n2. Espera 15 min y vuelve a medir su glucosa.\n3. Si sigue menor a 70 mg/dL, repite el proceso.\n4. Al normalizarse, que el paciente coma un snack o su comida.'
+        : 'Aplica la regla 15-15:\n\n1. Consume 15g de carbohidratos de acción rápida (ej. ½ vaso de jugo o 1 cda. de miel).\n2. Espera 15 min y vuelve a medir tu glucosa.\n3. Si sigue menor a 70 mg/dL, repite.\n4. Al normalizarse, come un snack o tu comida.')
+        : (widget.pacienteId != null
+        ? 'Sigue estas recomendaciones:\n\n1. Asegúrate de que el paciente beba abundante agua para eliminar el exceso de azúcar.\n2. Aplica su dosis de corrección de insulina según lo indicado por el médico.\n3. Si su glucosa es mayor a 240 mg/dL, verifica cetonas. El paciente NO debe hacer ejercicio.'
+        : 'Sigue estas recomendaciones:\n\n1. Bebe abundante agua para ayudar a eliminar el exceso de azúcar.\n2. Aplica tu dosis de corrección de insulina según lo indicado por tu médico.\n3. Si tu glucosa es mayor a 240 mg/dL, verifica cetonas. NO hagas ejercicio si están presentes.');
 
     return Container(
       padding: const EdgeInsets.all(15),
@@ -100,84 +104,140 @@ class _PantallaRegistrosPacienteState extends State<PantallaRegistrosPaciente> {
       backgroundColor: Colors.transparent,
       builder: (context) {
         return Container(
-          padding: const EdgeInsets.all(25),
           decoration: const BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(width: 40, height: 5, decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(10))),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Detalle de Lectura', style: TextStyle(fontFamily: 'Montserrat', fontWeight: FontWeight.bold, fontSize: 20)),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: colorEstado.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(15),
-                      border: Border.all(color: colorEstado),
-                    ),
-                    child: Text(estado, style: TextStyle(color: colorEstado, fontWeight: FontWeight.bold, fontSize: 12)),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(25, 15, 25, 25),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Indicador visual de panel deslizable
+                Center(
+                  child: Container(
+                      width: 40,
+                      height: 5,
+                      decoration: BoxDecoration(
+                          color: Colors.grey[300],
+                          borderRadius: BorderRadius.circular(10)
+                      )
                   ),
-                ],
-              ),
-              const SizedBox(height: 25),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text('${registro['valor']}', style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.bold, fontSize: 48, color: colorEstado, height: 1.0)),
-                  const SizedBox(width: 5),
-                  const Text('mg/dL', style: TextStyle(fontSize: 16, color: Colors.grey, fontWeight: FontWeight.bold)),
-                ],
-              ),
-              const SizedBox(height: 20),
-              _filaDetalle(Icons.calendar_today, 'Fecha', fecha[0].toUpperCase() + fecha.substring(1)),
-              const Divider(height: 20),
-              _filaDetalle(Icons.access_time, 'Hora', hora),
-              const Divider(height: 20),
-              _filaDetalle(Icons.restaurant_menu, 'Periodo', registro['momento']),
-              const Divider(height: 20),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(Icons.note_alt_outlined, color: Color(0xFF1C63BB), size: 20),
-                  const SizedBox(width: 15),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Notas', style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 2),
-                        Text(
-                          notas.isNotEmpty ? '"$notas"' : 'Sin notas registradas',
-                          style: TextStyle(
-                            fontSize: 15,
-                            color: notas.isNotEmpty ? Colors.black54 : Colors.black87,
-                            fontWeight: notas.isNotEmpty ? FontWeight.normal : FontWeight.w600,
-                            fontStyle: notas.isNotEmpty ? FontStyle.italic : FontStyle.normal,
-                          ),
-                          softWrap: true,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              if (estado == 'Hipoglucemia' || estado == 'Hiperglucemia') ...[
-                const SizedBox(height: 20),
-                _construirMedidaCorrectivaADA(estado),
-              ],
+                ),
+                const SizedBox(height: 25),
 
-              const SizedBox(height: 20),
-            ],
+                // Fila de Título y Etiqueta (Blindada contra overflows)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                            'Detalle de Lectura',
+                            style: TextStyle(fontFamily: 'Montserrat', fontWeight: FontWeight.bold, fontSize: 20)
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: colorEstado.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(color: colorEstado),
+                          ),
+                          child: Text(
+                              estado,
+                              style: TextStyle(color: colorEstado, fontWeight: FontWeight.bold, fontSize: 12)
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 25),
+
+                // Valor mg/dL
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text('${registro['valor']}', style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.bold, fontSize: 48, color: colorEstado, height: 1.0)),
+                    const SizedBox(width: 5),
+                    const Text('mg/dL', style: TextStyle(fontSize: 16, color: Colors.grey, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+                const SizedBox(height: 20),
+
+                // Filas de Detalles
+                _filaDetalle(Icons.calendar_today, 'Fecha', fecha[0].toUpperCase() + fecha.substring(1)),
+                const Divider(height: 20),
+                _filaDetalle(Icons.access_time, 'Hora', hora),
+                const Divider(height: 20),
+                _filaDetalle(Icons.restaurant_menu, 'Periodo', registro['momento']),
+                const Divider(height: 20),
+
+                // Sección de Notas
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.note_alt_outlined, color: Color(0xFF1C63BB), size: 20),
+                    const SizedBox(width: 15),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Notas', style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 2),
+                          Text(
+                            notas.isNotEmpty ? '"$notas"' : 'Sin notas registradas',
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: notas.isNotEmpty ? Colors.black54 : Colors.black87,
+                              fontWeight: notas.isNotEmpty ? FontWeight.normal : FontWeight.w600,
+                              fontStyle: notas.isNotEmpty ? FontStyle.italic : FontStyle.normal,
+                            ),
+                            softWrap: true,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+
+                // Medida Correctiva ADA (Si aplica)
+                if (estado == 'Hipoglucemia' || estado == 'Hiperglucemia') ...[
+                  const SizedBox(height: 20),
+                  _construirMedidaCorrectivaADA(estado),
+                ],
+
+                const SizedBox(height: 30),
+
+                // Botón Final de Salida
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF1C63BB),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                      elevation: 0,
+                    ),
+                    child: const Text(
+                        'Entendido',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -347,7 +407,7 @@ class _PantallaRegistrosPacienteState extends State<PantallaRegistrosPaciente> {
           return <Widget>[
             SliverAppBar(
               backgroundColor: const Color(0xFF1C63BB),
-              expandedHeight: 140.0,
+              expandedHeight: 170.0,
               floating: true,
               snap: true,
               pinned: false,
@@ -376,14 +436,15 @@ class _PantallaRegistrosPacienteState extends State<PantallaRegistrosPaciente> {
                         ),
                         SizedBox(height: 5),
 
-                        Flexible( // 🟢 Fix Overflow
+                        Flexible(
                           child: Text(
                             widget.pacienteId != null
                                 ? 'Registra, visualiza y analiza el historial de niveles de glucosa de tu paciente.'
                                 : 'Registra, visualiza y analiza el historial de tus niveles de glucosa.',
-                            style: TextStyle(color: Color(0xFFE8E8E8), fontSize: 14),
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Color(0xFFE8E8E8), fontSize: 14),
+                            softWrap: true,
+                            maxLines: null,
+
                           ),
                         ),
 
@@ -598,18 +659,23 @@ class _PantallaRegistrosPacienteState extends State<PantallaRegistrosPaciente> {
                 ),
                 child: Column(
                   children: [
-                    const Row(
+                    Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.info_outline, color: Color(0xFF1C63BB), size: 20),
-                        SizedBox(width: 8),
-                        Text(
-                          'Tus Valores de Referencia',
-                          style: TextStyle(
-                            fontFamily: 'Poppins',
-                            fontWeight: FontWeight.w600,
-                            fontSize: 16,
-                            color: Color(0xFF1C63BB),
+                        const Icon(Icons.info_outline, color: Color(0xFF1C63BB), size: 20),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            widget.pacienteId != null
+                                ? 'Valores de Referencia del Paciente'
+                                : 'Mis Valores de Referencia',
+                            style: const TextStyle(
+                              fontFamily: 'Poppins',
+                              fontWeight: FontWeight.bold, // Le puse bold para que resalte más
+                              fontSize: 16,
+                              color: Color(0xFF1C63BB),
+                            ),
+                            softWrap: true, // 🟢 Permite que el título use 2 renglones si es necesario
                           ),
                         ),
                       ],
@@ -637,21 +703,43 @@ class _PantallaRegistrosPacienteState extends State<PantallaRegistrosPaciente> {
 
   Widget _filaReferencia(String etiqueta, String valor, Color colorPunto) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 8), // Aumenté un poco el espacio vertical
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start, // 🟢 Alinea al inicio para que el punto no se mueva si hay 2 renglones
         children: [
-          Row(
-            children: [
-              Container(
-                width: 10, height: 10,
-                decoration: BoxDecoration(color: colorPunto, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: 10),
-              Text(etiqueta, style: const TextStyle(fontWeight: FontWeight.w500, color: Color(0xFF2F2F2F))),
-            ],
+          // Punto de color
+          Container(
+            margin: const EdgeInsets.only(top: 4), // Lo bajamos tantito para que cuadre con el primer renglón
+            width: 10, height: 10,
+            decoration: BoxDecoration(color: colorPunto, shape: BoxShape.circle),
           ),
-          Text(valor, style: TextStyle(fontWeight: FontWeight.bold, color: colorPunto)),
+          const SizedBox(width: 10),
+
+          // Etiqueta (Ahora puede usar los renglones que quiera)
+          Expanded(
+            child: Text(
+              etiqueta,
+              style: const TextStyle(
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF2F2F2F),
+                fontSize: 14,
+              ),
+              softWrap: true, // 🟢 Permite saltar de renglón
+            ),
+          ),
+
+          const SizedBox(width: 15), // Espacio de seguridad
+
+          // Valor (mg/dL) - Se queda fijo a la derecha
+          Text(
+            valor,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: colorPunto,
+              fontSize: 14,
+            ),
+          ),
         ],
       ),
     );

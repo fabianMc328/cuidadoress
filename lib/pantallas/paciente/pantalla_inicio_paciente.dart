@@ -61,12 +61,9 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
 
     // 1. DETERMINAR QUÉ PACIENTE CARGAR
     if (widget.pacienteId != null) {
-      // CASO CUIDADOR: Cargamos al familiar seleccionado usando su ID real
       _pacienteId = widget.pacienteId;
-      // Necesitaremos este método en tu DatabaseHelper si no lo tienes
       paciente = await db.obtenerPacientePorId(_pacienteId!);
     } else {
-      // CASO PACIENTE: Buscamos al dueño de la sesión actual
       final usuarioId = await db.obtenerSesionActiva();
       if (usuarioId != null) {
         paciente = await db.obtenerPacientePorUsuario(usuarioId);
@@ -76,11 +73,10 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
 
     // 2. SI ENCONTRAMOS UN PACIENTE, CARGAMOS TODO LO DEMÁS
     if (paciente != null) {
-      // Si es cuidador, el nombre viene del widget. Si es paciente, de la sesión.
-      // Buscamos los datos del usuario dueño de este perfil de paciente
       final usuarioDueno = await db.obtenerUsuarioPorId(paciente['usuario_id'] ?? 0);
 
       _datosPacienteComp = {
+        'id': _pacienteId, // 🟢 AGREGADO: Indispensable para el guardado
         'nombre': usuarioDueno?['nombre'] ?? widget.nombrePaciente,
         'edad': paciente['edad'],
         'peso': paciente['peso'],
@@ -88,13 +84,16 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
         'imc': paciente['imc'],
         'tipoDiabetes': paciente['tipo_diabetes'],
         'medico': paciente['medico_nombre'],
+        'ric': paciente['ric'], // 🟢 AGREGADO: Para que la calculadora de Alex no salga en 0
+        'fsi': paciente['fsi'], // 🟢 AGREGADO: Para que la calculadora de Alex no salga en 0
+        'ubicacion': paciente['ubicacion'] ?? 'Cama no asignada', // 🟢 AGREGADO: Para la UI de enfermero
         'limiteHipo': (paciente['limite_hipo'] as num?)?.toInt() ?? 70,
         'hiperLimit': (paciente['limite_hiper'] as num?)?.toInt() ?? 180,
         'rangoMin': (paciente['rango_min'] as num?)?.toInt() ?? 80,
         'rangoMax': (paciente['rango_max'] as num?)?.toInt() ?? 130,
       };
 
-      // Cargar imagen de perfil del dueño de los datos
+      // ... resto del código (imagen, registros, reportes) se mantiene igual ...
       if (usuarioDueno?['foto_perfil'] != null && usuarioDueno!['foto_perfil'].toString().isNotEmpty) {
         _imagenPerfil = File(usuarioDueno['foto_perfil']);
       }
@@ -104,7 +103,6 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       rangoMin = _datosPacienteComp['rangoMin'];
       rangoMax = _datosPacienteComp['rangoMax'];
 
-      // Cargar registros de glucosa y reportes usando el ID del paciente seleccionado
       final registrosBD = await db.obtenerRegistrosGlucosa(_pacienteId!);
       _registrosGlucosa = registrosBD
           .where((r) => (r['valor'] as num) > 0)
@@ -343,67 +341,97 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     int pctElevado = total > 0 ? ((cElevado / total) * 100).round() : 0;
     int pctHiper = total > 0 ? ((cHiper / total) * 100).round() : 0;
 
-    showDialog(
+    showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (BuildContext context) {
-        return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          backgroundColor: Colors.white,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          child: Padding(
-            padding: const EdgeInsets.all(20.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Tiempo en Rango (TIR)', style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.bold, fontSize: 18, color: Color(0xFF2F2F2F))),
-                    IconButton(icon: const Icon(Icons.close, color: Colors.grey), onPressed: () => Navigator.pop(context)),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                const Text('El TIR es el porcentaje del tiempo que tu glucosa está en cada nivel (dentro y fuera de rango).', style: TextStyle(fontFamily: 'Roboto', fontSize: 13, color: Colors.grey), textAlign: TextAlign.center),
-                const SizedBox(height: 25),
-                SizedBox(
-                  height: 320,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Padding(padding: const EdgeInsets.only(top: 8), child: _etiquetaTir('Hiperglucemia', '$pctHiper%', const Color(0xFFD32F2F))),
-                            _etiquetaTir('Elevado', '$pctElevado%', const Color(0xFFE65100)),
-                            _etiquetaTir('En Rango', '$pctNormal%', const Color(0xFF2E7D32), esMeta: true),
-                            _etiquetaTir('Bajo', '$pctBajo%', const Color(0xFFE65100)),
-                            Padding(padding: const EdgeInsets.only(bottom: 8), child: _etiquetaTir('Hipoglucemia', '$pctHipo%', const Color(0xFFD32F2F))),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 15),
-                      ClipPath(
-                        clipper: _DropClipper(),
-                        child: Container(
-                          width: 145, height: 320, color: Colors.white,
+        return Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.9, // 90% de la pantalla para evitar choques
+            ),
+            child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(25, 20, 25, 30),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(width: 40, height: 5, decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(10))),
+                  const SizedBox(height: 20),
+                  const Text(
+                      'Tiempo en Rango (TIR)',
+                      style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.bold, fontSize: 20, color: Color(0xFF2F2F2F))
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                      'El TIR es el porcentaje del tiempo que tu glucosa está en cada nivel.',
+                      style: TextStyle(fontFamily: 'Roboto', fontSize: 13, color: Colors.grey),
+                      textAlign: TextAlign.center
+                  ),
+                  const SizedBox(height: 25),
+
+                  // 🟢 AJUSTE CLAVE: Subimos a 350 para que las etiquetas de la izquierda quepan bien
+                  SizedBox(
+                    height: 350,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Expanded(
                           child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Container(height: 50, width: double.infinity, color: const Color(0xFFD32F2F), alignment: Alignment.bottomCenter, padding: const EdgeInsets.only(bottom: 2), child: Text('>$limiteHiper\nmg/dL', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Colors.white, height: 1.1))),
-                              Container(height: 55, width: double.infinity, color: const Color(0xFFE65100), alignment: Alignment.center, child: Text('${rangoMax + 1}-$limiteHiper\nmg/dL', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Colors.white, height: 1.1))),
-                              Container(height: 110, width: double.infinity, color: const Color(0xFF2E7D32), alignment: Alignment.center, child: Text('Objetivo\n$rangoMin-$rangoMax\nmg/dL', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white, height: 1.2))),
-                              Container(height: 55, width: double.infinity, color: const Color(0xFFE65100), alignment: Alignment.center, child: Text('$limiteHipo-${rangoMin - 1}\nmg/dL', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Colors.white, height: 1.1))),
-                              Container(height: 50, width: double.infinity, color: const Color(0xFFD32F2F), alignment: Alignment.topCenter, padding: const EdgeInsets.only(top: 4), child: Text('<$limiteHipo mg/dL', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 11))),
+                              _etiquetaTir('Hiper', '$pctHiper%', const Color(0xFFD32F2F)),
+                              _etiquetaTir('Elevado', '$pctElevado%', const Color(0xFFE65100)),
+                              _etiquetaTir('En Rango', '$pctNormal%', const Color(0xFF2E7D32), esMeta: true),
+                              _etiquetaTir('Bajo', '$pctBajo%', const Color(0xFFE65100)),
+                              _etiquetaTir('Hipo', '$pctHipo%', const Color(0xFFD32F2F)),
                             ],
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 15),
+                        ClipPath(
+                          clipper: _DropClipper(),
+                          child: Container(
+                            width: 145,
+                            height: 350, // 🟢 Match con el SizedBox
+                            color: Colors.white,
+                            child: Column(
+                              children: [
+                                // Proporciones ajustadas para 350px totales
+                                Container(height: 55, width: double.infinity, color: const Color(0xFFD32F2F), alignment: Alignment.bottomCenter, padding: const EdgeInsets.only(bottom: 2), child: Text('>$limiteHiper', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Colors.white))),
+                                Container(height: 60, width: double.infinity, color: const Color(0xFFE65100), alignment: Alignment.center, child: Text('${rangoMax + 1}-$limiteHiper', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Colors.white))),
+                                Container(height: 120, width: double.infinity, color: const Color(0xFF2E7D32), alignment: Alignment.center, child: Text('$rangoMin-$rangoMax', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white))),
+                                Container(height: 60, width: double.infinity, color: const Color(0xFFE65100), alignment: Alignment.center, child: Text('$limiteHipo-${rangoMin - 1}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Colors.white))),
+                                Container(height: 55, width: double.infinity, color: const Color(0xFFD32F2F), alignment: Alignment.topCenter, padding: const EdgeInsets.only(top: 4), child: Text('<$limiteHipo', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 11))),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 15),
-              ],
+                  const SizedBox(height: 30),
+
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF1C63BB),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                      ),
+                      child: const Text('Entendido', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -418,38 +446,41 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
         return Dialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           backgroundColor: Colors.white,
-          child: Padding(
-            padding: const EdgeInsets.all(25.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.waves, size: 50, color: Color(0xFF1C63BB)),
-                const SizedBox(height: 15),
-                const Text('Variabilidad Glucémica (CV)', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Montserrat', fontWeight: FontWeight.bold, fontSize: 20, color: Colors.black87)),
-                const SizedBox(height: 15),
-                const Text('El Coeficiente de Variación (CV) mide qué tanto "brincan" tus niveles de azúcar respecto a tu promedio diario.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: Colors.black54)),
-                const SizedBox(height: 15),
-                Container(
-                  padding: const EdgeInsets.all(15),
-                  decoration: BoxDecoration(color: const Color(0xFFF5F7FA), borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFD2D2D2))),
-                  child: Column(
-                    children: [
-                      Row(children: const [Icon(Icons.check_circle, color: Color(0xFF2E7D32), size: 20), SizedBox(width: 10), Expanded(child: Text('Menor al 36% indica niveles estables (buen control).', style: TextStyle(fontSize: 13)))]),
-                      const SizedBox(height: 10),
-                      Row(children: const [Icon(Icons.warning, color: Color(0xFFE65100), size: 20), SizedBox(width: 10), Expanded(child: Text('Mayor al 36% significa picos altos y bajos frecuentes, lo que puede causar daño a largo plazo.', style: TextStyle(fontSize: 13)))]),
-                    ],
+
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(25.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.waves, size: 50, color: Color(0xFF1C63BB)),
+                  const SizedBox(height: 15),
+                  const Text('Variabilidad Glucémica (CV)', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Montserrat', fontWeight: FontWeight.bold, fontSize: 20, color: Colors.black87)),
+                  const SizedBox(height: 15),
+                  const Text('El Coeficiente de Variación (CV) mide qué tanto "brincan" tus niveles de azúcar respecto a tu promedio diario.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: Colors.black54)),
+                  const SizedBox(height: 15),
+                  Container(
+                    padding: const EdgeInsets.all(15),
+                    decoration: BoxDecoration(color: const Color(0xFFF5F7FA), borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFD2D2D2))),
+                    child: Column(
+                      children: const [ // Agregué el const aquí para tus filas
+                        Row(children: [Icon(Icons.check_circle, color: Color(0xFF2E7D32), size: 20), SizedBox(width: 10), Expanded(child: Text('Menor al 36% indica niveles estables (buen control).', style: TextStyle(fontSize: 13)))]),
+                        SizedBox(height: 10),
+                        Row(children: [Icon(Icons.warning, color: Color(0xFFE65100), size: 20), SizedBox(width: 10), Expanded(child: Text('Mayor al 36% significa picos altos y bajos frecuentes, lo que puede causar daño a largo plazo.', style: TextStyle(fontSize: 13)))]),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF008CCF), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
-                    child: const Text('Entendido', style: TextStyle(color: Colors.white)),
-                  ),
-                )
-              ],
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF008CCF), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+                      child: const Text('Entendido', style: TextStyle(color: Colors.white)),
+                    ),
+                  )
+                ],
+              ),
             ),
           ),
         );
@@ -528,7 +559,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
           _construirDashboard(), // 0: Inicio
           SafeArea(
             child: PantallaRegistrosPaciente(
-              pacienteId: _pacienteId,
+              pacienteId: widget.pacienteId,
               registros: _registrosGlucosa,
               limiteHipo: limiteHipo,
               limiteHiper: limiteHiper,
@@ -550,11 +581,14 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
             ),
           ),
 
-          PantallaCalculadoraDosis(onRegistroGuardado: _cargarDatosBD),
+          PantallaCalculadoraDosis(
+              pacienteId: widget.pacienteId,
+              onRegistroGuardado: _cargarDatosBD),
 
           _construirTabHistorial(),
 
-          SafeArea(child: PantallaMedicamentosPaciente(pacienteId: _pacienteId)),
+          SafeArea(child: PantallaMedicamentosPaciente(
+              pacienteId: widget.pacienteId)),
           SafeArea(child: PantallaIdentificacionMedica(onActualizarDashboard: _cargarDatosBD)),
 
           SafeArea(
@@ -587,7 +621,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
         return <Widget>[
           SliverAppBar(
             backgroundColor: const Color(0xFF1C63BB),
-            expandedHeight: 140.0,
+            expandedHeight: 170.0,
             floating: true,
             snap: true,
             pinned: false,
@@ -601,17 +635,16 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children:  [
-                      Text('Historial Clínico', style: TextStyle(fontFamily: 'Montserrat', fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white)),
-                      SizedBox(height: 5),
-                      Flexible( // El Flexible mata el overflow de abajo
+                    children: [
+                      const Text('Historial Clínico', style: TextStyle(fontFamily: 'Montserrat', fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white)),
+                      const SizedBox(height: 5),
+                      Flexible(
                         child: Text(
                           widget.pacienteId != null
                               ? 'Análisis y exportación de Perfil Ambulatorio de Glucosa (AGP) del paciente.'
                               : 'Análisis y exportación de tu Perfil Ambulatorio de Glucosa (AGP).',
-                          style: TextStyle(color: Color(0xFFE8E8E8), fontSize: 14),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Color(0xFFE8E8E8), fontSize: 14),
+                          softWrap: true,
                         ),
                       ),
                     ],
@@ -729,10 +762,18 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                         children: [
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
-                            children: const [
-                              Text('Variabilidad (CV)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1C63BB))),
-                              SizedBox(width: 4),
-                              Icon(Icons.info_outline, size: 14, color: Color(0xFF1C63BB)),
+                            children: [
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                      'Variabilidad (CV)',
+                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1C63BB))
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(Icons.info_outline, size: 14, color: Color(0xFF1C63BB)),
                             ],
                           ),
                           const SizedBox(height: 5),
@@ -917,6 +958,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
+
                       const Text(
                         'Última Lectura',
                         style: TextStyle(fontFamily: 'Roboto', fontWeight: FontWeight.w600, fontSize: 18, color: Color(0xFF3F3F3F)),
@@ -955,16 +997,32 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                       ],
                     ),
                   const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.end,
+                  Column( // Cambiamos Row por Column
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(_obtenerTiempoUltimaLectura(), style: const TextStyle(fontFamily: 'Roboto', fontWeight: FontWeight.w500, fontSize: 13, color: Color(0xFFC5C5C5))),
+                      Text(
+                        _obtenerTiempoUltimaLectura(),
+                        style: const TextStyle(
+                            fontFamily: 'Roboto',
+                            fontWeight: FontWeight.w500,
+                            fontSize: 13,
+                            color: Color(0xFFC5C5C5)
+                        ),
+                        softWrap: true, // 🟢 Permite que la fecha use 2 renglones si es necesario
+                      ),
+                      const SizedBox(height: 8), // Espacio entre fecha y link
                       GestureDetector(
-                        onTap: () {
-                          setState(() { _indiceNavegacionActual = 1; });
-                        },
-                        child: const Text('Ver todos registros', style: TextStyle(fontFamily: 'Roboto', fontWeight: FontWeight.w600, fontSize: 12, color: Color(0xFF888888), decoration: TextDecoration.underline)),
+                        onTap: () => setState(() => _indiceNavegacionActual = 1),
+                        child: const Text(
+                            'Ver todos registros',
+                            style: TextStyle(
+                                fontFamily: 'Roboto',
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                                color: Color(0xFF848282),
+                                decoration: TextDecoration.underline
+                            )
+                        ),
                       ),
                     ],
                   )

@@ -96,8 +96,7 @@ class _TabPerfilPacienteState extends State<TabPerfilPaciente> {
     } catch (e) {
       debugPrint("Error al cargar perfil: $e");
     } finally {
-      // 🟢 ESTA ES LA CLAVE: El 'finally' se ejecuta SÍ O SÍ,
-      // incluso si hubo un error arriba. Así el cargador siempre se apaga.
+
       if (mounted) {
         setState(() {
           _cargando = false;
@@ -106,7 +105,7 @@ class _TabPerfilPacienteState extends State<TabPerfilPaciente> {
     }
   }
 
-  // 2. LÓGICA DE GUARDADO UNIVERSAL
+
   Future<void> _guardarCambiosEnBD(Map<String, dynamic> datosNuevos) async {
     final db = DatabaseHelper();
     if (widget.pacienteId != null) {
@@ -120,7 +119,6 @@ class _TabPerfilPacienteState extends State<TabPerfilPaciente> {
     widget.onActualizarDashboard(); // Recarga las métricas del inicio
   }
 
-  // --- DIÁLOGOS DE EDICIÓN (TODOS RESTAURADOS) ---
 
   void _mostrarDialogoEditarPerfilClinico() {
     final tipoDiabetesCtrl = TextEditingController(text: _tipoDiabetes);
@@ -432,7 +430,23 @@ class _TabPerfilPacienteState extends State<TabPerfilPaciente> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(children: [Icon(icono, color: const Color(0xFF1C63BB)), const SizedBox(width: 10), Text(titulo, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))]),
+              // El uso de Expanded y FittedBox protege el espacio horizontal
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    children: [
+                      Icon(icono, color: const Color(0xFF1C63BB)),
+                      const SizedBox(width: 10),
+                      Text(
+                        titulo,
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               IconButton(icon: const Icon(Icons.edit, color: Color(0xFF0C80EB)), onPressed: onEdit)
             ],
           ),

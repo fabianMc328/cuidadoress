@@ -578,7 +578,7 @@ class _PantallaMedicamentosPacienteState extends State<PantallaMedicamentosPacie
           return <Widget>[
             SliverAppBar(
               backgroundColor: const Color(0xFF1C63BB),
-              expandedHeight: 140.0,
+              expandedHeight: 170.0,
               floating: true,
               snap: true,
               pinned: false,
@@ -595,17 +595,17 @@ class _PantallaMedicamentosPacienteState extends State<PantallaMedicamentosPacie
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.end,
                       children:  [
-                        Text(widget.pacienteId != null ? 'Medicamentos' : 'Mis Medicamentos', style: TextStyle(fontFamily: 'Montserrat', fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white)),
+                        Text(widget.pacienteId != null ? 'Medicamentos' : 'Medicamentos', style: TextStyle(fontFamily: 'Montserrat', fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white)),
                         SizedBox(height: 5),
 
                         Flexible(
                           child: Text(
                             widget.pacienteId != null
                                 ? 'Gestiona el esquema de insulina y medicamentos orales de tu paciente.'
-                                : 'Gestiona tu esquema de insulina, toma de glucosa y medicamentos orales.',
-                            style: TextStyle(color: Color(0xFFE8E8E8), fontSize: 14),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                                : 'Gestiona tu esquema de insulina y medicamentos orales.',
+                            style: const TextStyle(color: Color(0xFFE8E8E8), fontSize: 14),
+                            softWrap: true,
+                            maxLines: null,
                           ),
                         ),
 

@@ -533,7 +533,7 @@ class _PantallaIdentificacionMedicaState extends State<PantallaIdentificacionMed
       slivers: [
         SliverAppBar(
           backgroundColor: const Color(0xFF1C63BB),
-          expandedHeight: 140.0,
+          expandedHeight: 180.0,
           floating: true, snap: true, pinned: false, automaticallyImplyLeading: false,
           shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(bottom: Radius.circular(30))),
           flexibleSpace: FlexibleSpaceBar(
@@ -566,7 +566,7 @@ class _PantallaIdentificacionMedicaState extends State<PantallaIdentificacionMed
                     children: const [
                       Icon(Icons.info_outline, color: Color(0xFFE65100)),
                       SizedBox(width: 10),
-                      Expanded(child: Text('Esta información será vital en caso de una emergencia médica. Los medicamentos se sincronizarán automáticamente con tu pestaña de "Mis Medicamentos".', style: TextStyle(color: Color(0xFFE65100), fontSize: 13))),
+                      Expanded(child: Text('Esta información será vital en caso de una emergencia médica. Los medicamentos se sincronizarán automáticamente con tu pestaña de "Medicamentos".', style: TextStyle(color: Color(0xFFE65100), fontSize: 13))),
                     ],
                   ),
                 ),
